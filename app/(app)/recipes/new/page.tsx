@@ -1,9 +1,9 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
-import type { Recipe, RecipeCourse, RecipeDifficulty } from "@/lib/types";
+import { RECIPE_PAIRINGS_MAX, type Recipe, type RecipeCourse, type RecipeDifficulty } from "@/lib/types";
 
 const COURSES: { id: RecipeCourse; label: string }[] = [
   { id: "main", label: "Main course" },
@@ -26,6 +26,24 @@ export default function NewRecipePage() {
   const [advancePrepHours, setAdvancePrepHours] = useState("0");
   const [advancePrepNote, setAdvancePrepNote] = useState("");
   const [error, setError] = useState("");
+  const [sides, setSides] = useState<Recipe[]>([]);
+  const [pairedSideIds, setPairedSideIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    api<{ recipes: Recipe[] }>("/api/v1/recipes")
+      .then((data) => {
+        setSides(data.recipes.filter((recipe) => recipe.course === "side" && recipe.status === "published"));
+      })
+      .catch(() => undefined);
+  }, []);
+
+  function toggleSide(sideId: string) {
+    setPairedSideIds((current) => {
+      if (current.includes(sideId)) return current.filter((id) => id !== sideId);
+      if (current.length >= RECIPE_PAIRINGS_MAX) return current;
+      return [...current, sideId];
+    });
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -44,6 +62,7 @@ export default function NewRecipePage() {
           difficulty,
           advancePrepHours: Number(advancePrepHours),
           advancePrepNote,
+          pairedSideIds: course === "main" ? pairedSideIds : [],
         }),
       });
       router.push(`/recipes/${data.recipe.id}`);
@@ -123,6 +142,22 @@ export default function NewRecipePage() {
           Steps, one per line
           <textarea rows={6} value={stepsText} onChange={(event) => setStepsText(event.target.value)} />
         </label>
+        {course === "main" && sides.length > 0 ? (
+          <fieldset className="recipe-pair-picks">
+            <legend>Pairs well with, if you already know</legend>
+            <p className="muted">You can add more sides later. Any home cook can suggest them.</p>
+            {sides.map((side) => (
+              <label key={side.id} className="recipe-pair-pick">
+                <input
+                  type="checkbox"
+                  checked={pairedSideIds.includes(side.id)}
+                  onChange={() => toggleSide(side.id)}
+                />
+                {side.title}
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
       </div>
       {error ? <p style={{ color: "var(--red)" }}>{error}</p> : null}
       <button className="btn" type="submit">

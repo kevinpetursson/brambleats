@@ -169,6 +169,7 @@ export function buildPlan(
       leftover: false,
       servings,
       declined: false,
+      customTitle: null,
     });
   }
 
@@ -264,9 +265,9 @@ export function pickSide(
         (item) => !SIDE_STAPLES.has(item.name.toLowerCase()) && mainText.includes(item.name.toLowerCase()),
       ),
   );
-  const pool = (complementary.length > 0 ? complementary : allowed).sort(
-    (a, b) => scoreSide(b, main, usedIds) - scoreSide(a, main, usedIds),
-  );
+  const paired = allowed.filter((recipe) => (main.pairedSideIds ?? []).includes(recipe.id));
+  const preferred = paired.length > 0 ? paired : complementary.length > 0 ? complementary : allowed;
+  const pool = preferred.sort((a, b) => scoreSide(b, main, usedIds) - scoreSide(a, main, usedIds));
   return pool[0] ?? null;
 }
 
@@ -280,6 +281,7 @@ function scoreSide(side: Recipe, main: Recipe, usedIds: string[]) {
     score += 3;
   }
   if (side.tags.includes("bread") && /(soup|chili|pasta)/.test(mainTags + main.title.toLowerCase())) score += 2;
+  if ((main.pairedSideIds ?? []).includes(side.id)) score += 6;
   if (usedIds.includes(side.id)) score -= 4;
   if (usedIds.at(-1) === side.id) score -= 3;
   return score;

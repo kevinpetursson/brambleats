@@ -22,6 +22,7 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   const meal = plan.meals.find((item) => item.id === id);
   if (!meal) return error("Meal not found.", 404);
   const preferences = db.preferences[user.id] ?? defaultPreferences(user.id);
+  if (meal.customTitle) return error("This night is not a home-cooked dinner.");
   const main = db.recipes.find((recipe) => recipe.id === meal.recipeId);
   if (!main) return error("Recipe not found.", 404);
 

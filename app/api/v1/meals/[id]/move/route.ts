@@ -18,12 +18,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const mealRecipe = meal.recipeId;
   const mealSides = [...(meal.sideRecipeIds ?? [])];
   const mealPrevious = [...(meal.previousMeals ?? [])];
+  const mealCustom = meal.customTitle ?? null;
   meal.recipeId = target.recipeId;
   meal.sideRecipeIds = [...(target.sideRecipeIds ?? [])];
   meal.previousMeals = [...(target.previousMeals ?? [])];
+  meal.customTitle = target.customTitle ?? null;
   target.recipeId = mealRecipe;
   target.sideRecipeIds = mealSides;
   target.previousMeals = mealPrevious;
+  target.customTitle = mealCustom;
   meal.leftover = false;
   target.leftover = false;
 

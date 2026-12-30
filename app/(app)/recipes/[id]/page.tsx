@@ -1,18 +1,22 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/client";
 import { parseRecipeServings, printRecipeHref, scaledQuantity } from "@/lib/recipe-servings";
+import { formatDay } from "@/lib/ids";
+import { RecipePairs } from "@/components/RecipePairs";
 import { courseLabel, difficultyLabel, needsAdvancePrep } from "@/lib/recipe-browse";
 import type { Comment, Preferences, Rating, Recipe, UnitSystem } from "@/lib/types";
 import { formatStoredMeasure } from "@/lib/units";
 
 function RecipeView() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const requestedServings = parseRecipeServings(searchParams.get("servings"));
+  const mealId = searchParams.get("meal");
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [average, setAverage] = useState<number | null>(null);
@@ -20,39 +24,80 @@ function RecipeView() {
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const [unitSystem, setUnitSystem] = useState<UnitSystem>("metric");
+  const [pickDate, setPickDate] = useState<string | null>(null);
+  const [using, setUsing] = useState(false);
+  const [pairedSides, setPairedSides] = useState<Recipe[]>([]);
+  const [pairedMains, setPairedMains] = useState<Recipe[]>([]);
+  const [sideChoices, setSideChoices] = useState<Recipe[]>([]);
+  const [canSuggestPairing, setCanSuggestPairing] = useState(false);
+  const [canRemoveIds, setCanRemoveIds] = useState<string[]>([]);
+  const [pairingBusy, setPairingBusy] = useState(false);
 
-  async function load() {
-    const data = await api<{
-      recipe: Recipe;
-      comments: Comment[];
-      average: number | null;
-      myRating: Rating | null;
-    }>(`/api/v1/recipes/${params.id}`);
+  type RecipePayload = {
+    recipe: Recipe;
+    comments: Comment[];
+    average: number | null;
+    myRating: Rating | null;
+    pairedSides?: Recipe[];
+    pairedMains?: Recipe[];
+    pairings?: { sideRecipeId: string; canRemove: boolean }[];
+    canSuggestPairing?: boolean;
+    sideChoices?: Recipe[];
+  };
+
+  const applyRecipe = useCallback((data: RecipePayload) => {
     setRecipe(data.recipe);
     setComments(data.comments.filter((item) => !item.hidden));
     setAverage(data.average);
     if (data.myRating) setStars(data.myRating.stars);
+    setPairedSides(data.pairedSides ?? []);
+    setPairedMains(data.pairedMains ?? []);
+    setSideChoices(data.sideChoices ?? []);
+    setCanSuggestPairing(Boolean(data.canSuggestPairing));
+    setCanRemoveIds((data.pairings ?? []).filter((item) => item.canRemove).map((item) => item.sideRecipeId));
+  }, []);
+
+  async function load() {
+    const data = await api<RecipePayload>(`/api/v1/recipes/${params.id}`);
+    applyRecipe(data);
   }
 
   useEffect(() => {
     Promise.all([
-      api<{
-        recipe: Recipe;
-        comments: Comment[];
-        average: number | null;
-        myRating: Rating | null;
-      }>(`/api/v1/recipes/${params.id}`),
+      api<RecipePayload>(`/api/v1/recipes/${params.id}`),
       api<{ user: { preferences: Preferences | null } | null }>("/api/v1/me"),
     ])
       .then(([data, me]) => {
-        setRecipe(data.recipe);
-        setComments(data.comments.filter((item) => !item.hidden));
-        setAverage(data.average);
-        if (data.myRating) setStars(data.myRating.stars);
+        applyRecipe(data);
         setUnitSystem(me.user?.preferences?.unitSystem ?? "metric");
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load the recipe."));
-  }, [params.id]);
+  }, [params.id, applyRecipe]);
+
+  useEffect(() => {
+    if (!mealId) return;
+    api<{ plan: { meals: { id: string; date: string }[] } | null }>("/api/v1/plans")
+      .then((data) => {
+        setPickDate(data.plan?.meals.find((meal) => meal.id === mealId)?.date ?? null);
+      })
+      .catch(() => setPickDate(null));
+  }, [mealId]);
+
+  async function useForPlan() {
+    if (!mealId || !recipe) return;
+    setUsing(true);
+    setError("");
+    try {
+      await api(`/api/v1/meals/${mealId}`, {
+        method: "PUT",
+        body: JSON.stringify({ recipeId: recipe.id }),
+      });
+      router.push(pickDate ? `/plan?focus=${pickDate}` : "/plan");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not use that recipe.");
+      setUsing(false);
+    }
+  }
 
   async function saveUnitSystem(next: UnitSystem) {
     setUnitSystem(next);
@@ -80,6 +125,38 @@ function RecipeView() {
     await load();
   }
 
+  async function addPairing(sideRecipeId: string) {
+    setPairingBusy(true);
+    setError("");
+    try {
+      await api(`/api/v1/recipes/${params.id}/pairings`, {
+        method: "POST",
+        body: JSON.stringify({ sideRecipeId }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not link that side.");
+    } finally {
+      setPairingBusy(false);
+    }
+  }
+
+  async function removePairing(sideRecipeId: string) {
+    setPairingBusy(true);
+    setError("");
+    try {
+      await api(`/api/v1/recipes/${params.id}/pairings`, {
+        method: "DELETE",
+        body: JSON.stringify({ sideRecipeId }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove that side.");
+    } finally {
+      setPairingBusy(false);
+    }
+  }
+
   if (!recipe) {
     return <p>{error || "Loading recipe…"}</p>;
   }
@@ -91,6 +168,21 @@ function RecipeView() {
       <div className="meal-photo" style={{ background: recipe.imageTone, height: 200 }} />
       <h1>{recipe.title}</h1>
       <p>{recipe.summary}</p>
+      {mealId && pickDate && recipe.status === "published" && (recipe.course ?? "main") === "main" ? (
+        <div className="card plan-pick-banner no-print">
+          <p>
+            Use this recipe for <strong>{formatDay(pickDate)}</strong>?
+          </p>
+          <div className="row">
+            <button className="btn" type="button" disabled={using} onClick={useForPlan}>
+              {using ? "Adding…" : "Use this dinner"}
+            </button>
+            <Link className="text-btn" href={`/plan?focus=${pickDate}`}>
+              Back to plan
+            </Link>
+          </div>
+        </div>
+      ) : null}
       <p className="muted">
         {courseLabel(recipe.course)} · Serves {servings} · {recipe.prepMinutes + recipe.cookMinutes} minutes ·{" "}
         {difficultyLabel(recipe.difficulty)}
@@ -150,6 +242,18 @@ function RecipeView() {
           ))}
         </ol>
       </div>
+      <RecipePairs
+        recipe={recipe}
+        pairedSides={pairedSides}
+        pairedMains={pairedMains}
+        sideChoices={sideChoices}
+        canSuggest={canSuggestPairing}
+        canRemoveIds={canRemoveIds}
+        servings={servings}
+        disabled={pairingBusy}
+        onAdd={addPairing}
+        onRemove={removePairing}
+      />
       <div className="row no-print">
         <Link className="btn ghost" href={printRecipeHref(recipe.id, requestedServings, unitSystem)}>
           Print recipe

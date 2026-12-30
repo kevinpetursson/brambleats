@@ -2,6 +2,7 @@ import { error, json, requireUser } from "@/lib/api";
 import { currentPlan, defaultPreferences, loadDemoDb, saveDemoDb } from "@/lib/demo/db";
 import { buildGroceryList } from "@/lib/grocery";
 import { createId } from "@/lib/ids";
+import { rememberMeal } from "@/lib/planned-meal";
 import { mealSideIds, pickSide, replacementForMeal } from "@/lib/planner";
 import type { DeclineReason } from "@/lib/types";
 
@@ -34,11 +35,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const replacement = replacementForMeal(db.recipes, preferences, plan, meal.id, recentIds, pantryNames);
   if (!replacement) return error("No replacement recipe is available.");
 
-  meal.previousMeals = [
-    ...(meal.previousMeals ?? []),
-    { recipeId: meal.recipeId, sideRecipeIds: mealSideIds(meal) },
-  ].slice(-8);
+  rememberMeal(meal);
   meal.recipeId = replacement.id;
+  meal.customTitle = null;
   meal.declined = false;
   meal.leftover = false;
   const usedSides = plan.meals.filter((item) => item.id !== meal.id).flatMap((item) => mealSideIds(item));

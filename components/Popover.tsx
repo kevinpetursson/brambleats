@@ -45,9 +45,12 @@ export function Popover({
     }
 
     place();
+    const observer = new ResizeObserver(place);
+    observer.observe(popover);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };

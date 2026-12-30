@@ -14,6 +14,7 @@ type HistoryMeal = {
   title: string;
   summary: string;
   imageTone: string;
+  custom?: boolean;
   sides: { recipeId: string; title: string }[];
 };
 
@@ -70,13 +71,17 @@ export default function MealHistoryPage() {
               <div className="meal-title">
                 <div className="meal-title-main">
                   <h2>
-                    <Link href={recipeHref(selectedMeal.recipeId, selectedMeal.servings)}>{selectedMeal.title}</Link>
+                    {selectedMeal.custom ? (
+                      selectedMeal.title
+                    ) : (
+                      <Link href={recipeHref(selectedMeal.recipeId, selectedMeal.servings)}>{selectedMeal.title}</Link>
+                    )}
                   </h2>
-                  <span className="muted">for {selectedMeal.servings}</span>
+                  {selectedMeal.custom ? null : <span className="muted">for {selectedMeal.servings}</span>}
                 </div>
               </div>
               <p className="muted">{selectedMeal.summary}</p>
-              {selectedMeal.sides?.length ? (
+              {selectedMeal.custom ? null : selectedMeal.sides?.length ? (
                 <div className="meal-sides">
                   <div className="muted">{selectedMeal.sides.length === 1 ? "Side" : "Sides"}</div>
                   {selectedMeal.sides.map((side) => (

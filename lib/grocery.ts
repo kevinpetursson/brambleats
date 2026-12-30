@@ -86,7 +86,7 @@ export function buildGroceryList(options: {
   const previousItems = previousByName(options.previous);
 
   for (const meal of options.plan.meals) {
-    if (meal.declined) continue;
+    if (meal.declined || meal.customTitle) continue;
     const recipe = recipeMap.get(meal.recipeId);
     if (!recipe) continue;
     const servings = meal.servings > 0 ? meal.servings : defaultServings;

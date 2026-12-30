@@ -13,16 +13,18 @@ function PrintRecipeView() {
   const requestedServings = parseRecipeServings(searchParams.get("servings"));
   const requestedUnits = searchParams.get("units");
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [pairedSides, setPairedSides] = useState<Recipe[]>([]);
   const [unitSystem, setUnitSystem] = useState<UnitSystem>(
     requestedUnits === "imperial" ? "imperial" : "metric",
   );
 
   useEffect(() => {
     Promise.all([
-      api<{ recipe: Recipe }>(`/api/v1/recipes/${params.id}`),
+      api<{ recipe: Recipe; pairedSides?: Recipe[] }>(`/api/v1/recipes/${params.id}`),
       api<{ user: { preferences: Preferences | null } | null }>("/api/v1/me"),
     ]).then(([data, me]) => {
       setRecipe(data.recipe);
+      setPairedSides(data.pairedSides ?? []);
       if (requestedUnits !== "imperial" && requestedUnits !== "metric") {
         setUnitSystem(me.user?.preferences?.unitSystem ?? "metric");
       }
@@ -70,6 +72,16 @@ function PrintRecipeView() {
           <li key={step}>{step}</li>
         ))}
       </ol>
+      {pairedSides.length > 0 ? (
+        <>
+          <h2>Pairs well with</h2>
+          <ul>
+            {pairedSides.map((side) => (
+              <li key={side.id}>{side.title}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </main>
   );
 }

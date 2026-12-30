@@ -1,6 +1,7 @@
 import { error, json, requireUser } from "@/lib/api";
 import { currentPlan, loadDemoDb, refreshGroceryList, saveDemoDb } from "@/lib/demo/db";
 import { createId } from "@/lib/ids";
+import { restoreMeal } from "@/lib/planned-meal";
 
 export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
   const { user, response } = await requireUser();
@@ -15,18 +16,17 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   if (!previous) return error("There is no earlier main dish to go back to.");
 
   meal.previousMeals = meal.previousMeals.slice(0, -1);
-  meal.recipeId = previous.recipeId;
-  meal.sideRecipeIds = [...previous.sideRecipeIds];
-  meal.declined = false;
-  meal.leftover = false;
+  restoreMeal(meal, previous);
 
-  db.history.push({
-    id: createId("hist"),
-    userId: user.id,
-    recipeId: meal.recipeId,
-    plannedDate: meal.date,
-    createdAt: new Date().toISOString(),
-  });
+  if (meal.recipeId) {
+    db.history.push({
+      id: createId("hist"),
+      userId: user.id,
+      recipeId: meal.recipeId,
+      plannedDate: meal.date,
+      createdAt: new Date().toISOString(),
+    });
+  }
 
   refreshGroceryList(db, user.id);
   await saveDemoDb(db);

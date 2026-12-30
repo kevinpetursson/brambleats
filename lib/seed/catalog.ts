@@ -85,9 +85,11 @@ function ingredient(
 
 type SeedRecipe = Omit<
   Recipe,
-  "course" | "createdAt" | "difficulty" | "advancePrepHours" | "advancePrepNote"
+  "course" | "createdAt" | "difficulty" | "advancePrepHours" | "advancePrepNote" | "pairedSideIds"
 > &
-  Partial<Pick<Recipe, "course" | "createdAt" | "difficulty" | "advancePrepHours" | "advancePrepNote">>;
+  Partial<
+    Pick<Recipe, "course" | "createdAt" | "difficulty" | "advancePrepHours" | "advancePrepNote" | "pairedSideIds">
+  >;
 
 const SEED_RECIPE_DATA: SeedRecipe[] = [
   {
@@ -897,6 +899,29 @@ function seedDifficulty(recipe: SeedRecipe) {
   return "hard" as const;
 }
 
+const SEED_PAIRINGS: Record<string, string[]> = {
+  r_lemon_chicken: ["r_side_apple_slaw", "r_side_roast_carrots", "r_side_green_beans"],
+  r_tomato_pasta: ["r_side_garden_salad", "r_side_rolls", "r_side_cucumber_yogurt"],
+  r_lentil_soup: ["r_side_rolls", "r_side_garden_salad"],
+  r_black_bean_tacos: ["r_side_rice", "r_side_corn", "r_side_cucumber_yogurt"],
+  r_salmon_rice: ["r_side_broccoli", "r_side_cucumber_yogurt"],
+  r_chickpea_curry: ["r_side_rice", "r_side_couscous"],
+  r_turkey_chili: ["r_side_rolls", "r_side_rice", "r_side_corn"],
+  r_veggie_omelette: ["r_side_green_beans", "r_side_garden_salad"],
+  r_greek_salad: ["r_side_rolls"],
+  r_beef_stirfry: ["r_side_rice", "r_side_broccoli"],
+  r_baked_potato_bar: ["r_side_garden_salad", "r_side_green_beans"],
+  r_minestrone: ["r_side_rolls", "r_side_garden_salad"],
+  r_tofu_stirfry: ["r_side_rice", "r_side_broccoli"],
+  r_pork_apple: ["r_side_roast_carrots", "r_side_apple_slaw"],
+  r_shrimp_tacos: ["r_side_rice", "r_side_corn", "r_side_cucumber_yogurt"],
+  r_mushroom_risotto: ["r_side_garden_salad", "r_side_green_beans"],
+  r_chicken_soup: ["r_side_rolls", "r_side_garden_salad"],
+  r_shakshuka: ["r_side_rolls", "r_side_cucumber_yogurt"],
+  r_budget_burgers: ["r_side_garden_salad", "r_side_corn"],
+  r_pending_stew: ["r_side_rolls"],
+};
+
 export const SEED_RECIPES: Recipe[] = SEED_RECIPE_DATA.map((recipe, index) => ({
   ...recipe,
   course: recipe.course ?? "main",
@@ -904,6 +929,7 @@ export const SEED_RECIPES: Recipe[] = SEED_RECIPE_DATA.map((recipe, index) => ({
   difficulty: seedDifficulty(recipe),
   advancePrepHours: recipe.advancePrepHours ?? 0,
   advancePrepNote: recipe.advancePrepNote ?? null,
+  pairedSideIds: recipe.pairedSideIds ?? SEED_PAIRINGS[recipe.id] ?? [],
 }));
 
 export const SEED_STORES: Store[] = [

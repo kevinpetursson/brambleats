@@ -16,6 +16,7 @@ export async function GET() {
       summary: string;
       imageTone: string;
       planId: string;
+      custom: boolean;
       sides: { recipeId: string; title: string }[];
     }
   >();
@@ -26,19 +27,23 @@ export async function GET() {
 
   for (const plan of plans) {
     for (const meal of plan.meals) {
+      const customTitle = meal.customTitle?.trim() ?? "";
       const recipe = recipeMap.get(meal.recipeId);
-      const sides = (meal.sideRecipeIds ?? [])
-        .map((sideId) => recipeMap.get(sideId))
-        .filter((side): side is NonNullable<typeof side> => Boolean(side))
-        .map((side) => ({ recipeId: side.id, title: side.title }));
+      const sides = customTitle
+        ? []
+        : (meal.sideRecipeIds ?? [])
+            .map((sideId) => recipeMap.get(sideId))
+            .filter((side): side is NonNullable<typeof side> => Boolean(side))
+            .map((side) => ({ recipeId: side.id, title: side.title }));
       byDate.set(meal.date, {
         date: meal.date,
         recipeId: meal.recipeId,
         servings: meal.servings,
-        title: recipe?.title ?? "Meal",
-        summary: recipe?.summary ?? "",
-        imageTone: recipe?.imageTone ?? "#d9b08c",
+        title: customTitle || recipe?.title || "Meal",
+        summary: customTitle ? "Not cooking at home." : (recipe?.summary ?? ""),
+        imageTone: customTitle ? "#cbb7a4" : (recipe?.imageTone ?? "#d9b08c"),
         planId: plan.id,
+        custom: Boolean(customTitle),
         sides,
       });
     }

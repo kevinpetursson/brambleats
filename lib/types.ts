@@ -92,14 +92,18 @@ export type Recipe = {
   status: RecipeStatus;
   authorId: string | null;
   reviewNote: string | null;
+  pairedSideIds: string[];
 };
 
 export const MEAL_SERVINGS_MAX = 16;
 export const MEAL_SIDES_MAX = 4;
+export const MEAL_CUSTOM_TITLE_MAX = 80;
+export const RECIPE_PAIRINGS_MAX = 8;
 
 export type PreviousMeal = {
   recipeId: string;
   sideRecipeIds: string[];
+  customTitle?: string | null;
 };
 
 export type PlannedMeal = {
@@ -114,6 +118,7 @@ export type PlannedMeal = {
   leftover: boolean;
   servings: number;
   declined: boolean;
+  customTitle: string | null;
 };
 
 export type MealPlan = {
@@ -199,6 +204,14 @@ export type Comment = {
   body: string;
   hidden: boolean;
   reported: boolean;
+  createdAt: string;
+};
+
+export type RecipePairing = {
+  id: string;
+  recipeId: string;
+  sideRecipeId: string;
+  userId: string;
   createdAt: string;
 };
 

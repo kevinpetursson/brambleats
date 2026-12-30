@@ -12,6 +12,7 @@ import {
 import { buildGroceryList } from "@/lib/grocery";
 import { deriveDifficulty } from "@/lib/recipe-browse";
 import { toStoredMeasure } from "@/lib/units";
+import { seedPairingsFromRecipes, syncRecipePairings, uniqueSideIds } from "@/lib/pairings";
 import { mealSideIds, pickSide } from "@/lib/planner";
 import type {
   AisleOrder,
@@ -26,6 +27,7 @@ import type {
   Profile,
   Rating,
   Recipe,
+  RecipePairing,
   RoleHistory,
   Store,
   StoreLocation,
@@ -44,6 +46,7 @@ export type DemoDb = {
   pantry: PantryItem[];
   ratings: Rating[];
   comments: Comment[];
+  pairings: RecipePairing[];
   stores: Store[];
   locations: StoreLocation[];
   aisles: AisleOrder[];
@@ -78,6 +81,7 @@ function seedDb(): DemoDb {
     ],
     ratings: [],
     comments: structuredClone(SEED_COMMENTS),
+    pairings: seedPairingsFromRecipes(SEED_RECIPES),
     stores: structuredClone(SEED_STORES),
     locations: structuredClone(SEED_LOCATIONS),
     aisles: structuredClone(SEED_AISLES),
@@ -161,7 +165,13 @@ function normalizeMeal(meal: PlannedMeal, householdSize: number) {
   meal.servings = clampMealServings(meal.servings || householdSize);
   meal.slot = meal.slot ?? "dinner";
   meal.sideRecipeIds = mealSideIds(meal).slice(0, MEAL_SIDES_MAX);
-  meal.previousMeals = Array.isArray(meal.previousMeals) ? meal.previousMeals : [];
+  meal.previousMeals = Array.isArray(meal.previousMeals)
+    ? meal.previousMeals.map((item) => ({
+        ...item,
+        customTitle: item.customTitle ?? null,
+      }))
+    : [];
+  meal.customTitle = meal.customTitle?.trim() ? meal.customTitle : null;
   delete (meal as PlannedMeal & { sideRecipeId?: string | null }).sideRecipeId;
 }
 
@@ -180,6 +190,7 @@ function migrateDemoDb(db: DemoDb) {
         status: current.status,
         authorId: current.authorId,
         reviewNote: current.reviewNote,
+        pairedSideIds: uniqueSideIds([...(current.pairedSideIds ?? []), ...(recipe.pairedSideIds ?? [])]),
       };
       if (JSON.stringify(current) !== JSON.stringify(next)) {
         db.recipes[index] = next;
@@ -208,6 +219,16 @@ function migrateDemoDb(db: DemoDb) {
       recipe.advancePrepNote = null;
       changed = true;
     }
+    if (!Array.isArray(recipe.pairedSideIds)) {
+      recipe.pairedSideIds = [];
+      changed = true;
+    } else {
+      const nextIds = uniqueSideIds(recipe.pairedSideIds);
+      if (nextIds.join() !== recipe.pairedSideIds.join()) {
+        recipe.pairedSideIds = nextIds;
+        changed = true;
+      }
+    }
     for (const ingredient of recipe.ingredients) {
       const stored = toStoredMeasure(ingredient.quantity, ingredient.unit);
       if (stored.unit !== ingredient.unit || stored.quantity !== ingredient.quantity) {
@@ -233,7 +254,8 @@ function migrateDemoDb(db: DemoDb) {
       const nextServings = clampMealServings(meal.servings || householdSize);
       const legacyMeal = meal as PlannedMeal & { sideRecipeId?: string | null };
       const missingSides = !Array.isArray(legacyMeal.sideRecipeIds);
-      if (meal.leftover || meal.servings !== nextServings || !meal.slot || missingSides) {
+      const missingCustom = meal.customTitle === undefined;
+      if (meal.leftover || meal.servings !== nextServings || !meal.slot || missingSides || missingCustom) {
         meal.leftover = false;
         meal.servings = nextServings;
         meal.slot = meal.slot ?? "dinner";
@@ -249,6 +271,7 @@ function migrateDemoDb(db: DemoDb) {
           delete legacyMeal.sideRecipeId;
         }
         meal.sideRecipeIds = mealSideIds(meal).slice(0, MEAL_SIDES_MAX);
+        meal.customTitle = meal.customTitle?.trim() ? meal.customTitle : null;
         usedSides.push(...meal.sideRecipeIds);
         changed = true;
         groceryUsers.add(plan.userId);
@@ -256,6 +279,33 @@ function migrateDemoDb(db: DemoDb) {
         usedSides.push(...mealSideIds(meal));
       }
     }
+  }
+  if (!Array.isArray(db.pairings)) {
+    db.pairings = [];
+    changed = true;
+  }
+  const pairingKeys = new Set(db.pairings.map((item) => `${item.recipeId}:${item.sideRecipeId}`));
+  for (const pairing of seedPairingsFromRecipes(SEED_RECIPES)) {
+    const key = `${pairing.recipeId}:${pairing.sideRecipeId}`;
+    if (!pairingKeys.has(key)) {
+      db.pairings.push(pairing);
+      pairingKeys.add(key);
+      changed = true;
+    }
+  }
+  const recipeIds = new Set(db.recipes.map((recipe) => recipe.id));
+  const sideIds = new Set(db.recipes.filter((recipe) => (recipe.course ?? "main") === "side").map((recipe) => recipe.id));
+  const keptPairings = db.pairings.filter(
+    (item) => recipeIds.has(item.recipeId) && sideIds.has(item.sideRecipeId) && item.recipeId !== item.sideRecipeId,
+  );
+  if (keptPairings.length !== db.pairings.length) {
+    db.pairings = keptPairings;
+    changed = true;
+  }
+  const beforePairings = JSON.stringify(db.recipes.map((recipe) => recipe.pairedSideIds ?? []));
+  syncRecipePairings(db.recipes, db.pairings);
+  if (JSON.stringify(db.recipes.map((recipe) => recipe.pairedSideIds ?? [])) !== beforePairings) {
+    changed = true;
   }
   if (changed) {
     for (const plan of db.plans) groceryUsers.add(plan.userId);

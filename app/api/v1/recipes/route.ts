@@ -1,6 +1,7 @@
 import { error, json, requireUser } from "@/lib/api";
 import { loadDemoDb, saveDemoDb } from "@/lib/demo/db";
 import { createId } from "@/lib/ids";
+import { addPairing, uniqueSideIds } from "@/lib/pairings";
 import { deriveDifficulty } from "@/lib/recipe-browse";
 import type { Recipe, RecipeCourse, RecipeDifficulty, RecipeIngredient } from "@/lib/types";
 import { parseIngredientLine } from "@/lib/units";
@@ -77,8 +78,15 @@ export async function POST(request: Request) {
     status: "pending",
     authorId: user.id,
     reviewNote: null,
+    pairedSideIds: [],
   };
   db.recipes.push(recipe);
+  db.pairings ??= [];
+  for (const sideId of uniqueSideIds(body.pairedSideIds)) {
+    const side = db.recipes.find((item) => item.id === sideId);
+    if (!side) continue;
+    addPairing(db.pairings, db.recipes, recipe, side, user.id);
+  }
   await saveDemoDb(db);
   return json({ recipe });
 }

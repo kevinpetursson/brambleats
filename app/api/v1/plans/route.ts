@@ -23,6 +23,7 @@ export async function POST() {
   if (plan.meals.length === 0) return error("No recipes matched those preferences.");
   db.plans.push(plan);
   for (const meal of plan.meals) {
+    if (!meal.recipeId) continue;
     db.history.push({
       id: `hist_${meal.id}`,
       userId: user.id,

@@ -21,6 +21,10 @@ export function canReviewRecipes(user: Profile) {
   return hasScope(user, "recipe_reviewer");
 }
 
+export function canSuggestPairings(user: Profile) {
+  return Boolean(user.id);
+}
+
 export function canModerateComments(user: Profile) {
   return hasScope(user, "community_moderator");
 }
