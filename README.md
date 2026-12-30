@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Brambleats
 
-## Getting Started
+Mobile-first meal planning and grocery lists. Spoken form: bramble eats. Intended domain: brambleats.ca.
 
-First, run the development server:
+This first pass runs locally. See [INITIAL_SETUP.md](INITIAL_SETUP.md) for names, env vars, and later Vercel or Supabase steps. Staff permissions are in [ROLES.md](ROLES.md).
+
+## Run locally
 
 ```bash
+npm install
+copy .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). Blank Supabase keys start labeled demo mode.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## What works in this pass
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Short first-run setup
+- 1–31 day meal plans, decline with a reason, and replacements
+- Grocery lists with quantities, pantry subtraction, package rounding, check-off, and print
+- Recipe pages, ratings, user recipe submission, and scoped staff review queues
 
-## Learn More
+## License
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Brambleats is free software under the GNU Affero General Public License v3.0.
+See [LICENSE](LICENSE). Anyone who runs a modified copy as a network service
+must offer that modified source to its users.
